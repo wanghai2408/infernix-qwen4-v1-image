@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1
+# Instant repack Dockerfile: wraps precompiled Infernix CUDA 13.4 binaries into lean runtime image.
+ARG CUDA_VERSION=13.4.3
+FROM docker.io/nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu24.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG INFERNIX_BUILD_ID=c70e33a13d8ff14451d28b6f1a4618362e97e6ae
+LABEL org.opencontainers.image.title="infernix-qwen4-v1-runtime" \
+      org.opencontainers.image.revision="$INFERNIX_BUILD_ID" \
+      org.opencontainers.image.source="https://github.com/Wallawalla47/Infernix"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      aria2 \
+      ca-certificates \
+      curl \
+      libavcodec60 \
+      libavformat60 \
+      libavutil58 \
+      libcurl4t64 \
+      libjpeg-turbo8 \
+      libswscale7 \
+      python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pkg/infernix /usr/local/bin/infernix
+COPY pkg/infernix-serve /usr/local/bin/infernix-serve
+COPY pkg/libpdfium.so /usr/local/lib/libpdfium.so
+COPY pkg/pdfium-licenses/ /usr/local/share/doc/pdfium/
+COPY scripts/ /usr/local/bin/
+COPY versions_lock.json /etc/infernix/versions_lock.json
+RUN chmod +x /usr/local/bin/infernix /usr/local/bin/infernix-serve /usr/local/bin/*.sh \
+    && ldconfig
+
+WORKDIR /workspace
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+
+CMD ["sleep", "infinity"]
