@@ -1,0 +1,47 @@
+{
+  "platform": "Meshive Spot (KR, AMD EPYC 9734 host, RTX 5090 32GB 575W, PCIe 5.0x16, drv 620.70.10, CUDA UMD 13.5)",
+  "pod_name": "a4ffbf601e448621-0",
+  "template_id": 707,
+  "docker_image": "nvidia/cuda:13.4.3-devel-ubuntu24.04",
+  "hourly_gpu_usd": 0.387483,
+  "auto_stop_minutes": 100,
+  "idle_stop": "disabled_during_deploy",
+  "infernix": {
+    "repo": "https://github.com/Wallawalla47/Infernix.git",
+    "commit": "c70e33a13d8ff14451d28b6f1a4618362e97e6ae"
+  },
+  "models": {
+    "main_model": {
+      "repo": "wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix",
+      "revision": "aaebd8a4c321395bd7e29e81e9b246f59fbeae51",
+      "files": [
+        "Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix.infernix",
+        "ablation/gate-v1/gate.safetensors"
+      ]
+    },
+    "ple_ngram": {
+      "repo": "wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix",
+      "revision": "40ea24699d6778475087e9242069c6f2396bf50d",
+      "files": [
+        "Qwen4-35B-A3B-NVFP4-Infernix.ngram"
+      ]
+    },
+    "omp_v3_lora": {
+      "repo": "wolfiesch/Qwen4-35B-A3B-omp-v3-lora",
+      "revision": "06c6afa80e7f9954ed7d77d15aad0127a3293833",
+      "files": [
+        "adapter_config.json",
+        "adapter_model.safetensors"
+      ]
+    },
+    "abliterated_lora": {
+      "repo": "JoseCarlosGarcia95/Qwen4-35B-A3B-Abliterated-LoRA",
+      "revision": "e0c63afc5012c659a1ddd3170a775c9b87c9adaa",
+      "files": [
+        "adapter_config.json",
+        "adapter_model.safetensors",
+        "abliteration_meta.json"
+      ]
+    }
+  }
+}
