@@ -1,0 +1,101 @@
+name: Repack Precompiled Infernix V1.0 into GHCR Image (CUDA 13.4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag holding the precompiled tarball"
+        required: true
+        default: "v1.0-c70e33a1"
+      tarball_name:
+        description: "Tarball asset filename"
+        required: true
+        default: "infernix-v1-c70e33a1-linux-x64-cu134.tar.gz"
+      expected_sha256:
+        description: "Expected SHA256 of tarball"
+        required: true
+        default: "d1a7068c3ec65b3f2db5fa6f8b99551e983555f7ca8b324017998329fa239af5"
+      image_tag:
+        description: "Output tag on GHCR"
+        required: true
+        default: "cu134"
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/repack-ghcr.yml"
+      - "Dockerfile.repack"
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  repack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Download & verify precompiled tarball from GitHub Release
+        env:
+          TAG: ${{ inputs.release_tag || 'v1.0-c70e33a1' }}
+          ASSET: ${{ inputs.tarball_name || 'infernix-v1-c70e33a1-linux-x64-cu134.tar.gz' }}
+          SHA: ${{ inputs.expected_sha256 || 'd1a7068c3ec65b3f2db5fa6f8b99551e983555f7ca8b324017998329fa239af5' }}
+        run: |
+          mkdir -p pkg
+          URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${ASSET}"
+          curl -fsSL -o "/tmp/${ASSET}" "$URL"
+          echo "${SHA}  /tmp/${ASSET}" | sha256sum -c -
+          tar -xzf "/tmp/${ASSET}" -C pkg
+          ls -lh pkg/
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute lowercase image tags
+        id: meta
+        env:
+          TAG_SUFFIX: ${{ inputs.image_tag || 'cu134' }}
+        run: |
+          IMG="$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image=$IMG" >> "$GITHUB_OUTPUT"
+          echo "tags=${IMG}:${TAG_SUFFIX},${IMG}:${TAG_SUFFIX}-c70e33a1,${IMG}:latest" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push lean runtime image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.repack
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            CUDA_VERSION=13.4.3
+            INFERNIX_BUILD_ID=c70e33a13d8ff14451d28b6f1a4618362e97e6ae
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+      - name: Verify image contents & shared libs (no GPU required)
+        run: |
+          IMG="${{ steps.meta.outputs.image }}:${{ inputs.image_tag || 'cu134' }}"
+          docker pull "$IMG"
+          docker run --rm "$IMG" bash -c '
+            set -euo pipefail
+            ls -lh /usr/local/bin/infernix /usr/local/bin/infernix-serve /usr/local/lib/libpdfium.so
+            grep -qaF "c70e33a13d8ff14451d28b6f1a4618362e97e6ae" /usr/local/bin/infernix-serve && echo "BUILD_ID_OK"
+            ldd /usr/local/bin/infernix-serve | grep "not found" | grep -v "libcuda.so.1" && exit 1 || echo "ALL_NON_DRIVER_LIBS_OK"
+          '
+          docker image inspect "$IMG" --format 'Image: {{.RepoTags}} | Size: {{.Size}} bytes'
